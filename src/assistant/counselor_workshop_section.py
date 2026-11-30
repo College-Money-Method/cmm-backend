@@ -142,10 +142,22 @@ def _summary(
     top, mapping = max(rows, key=lambda row: counts[row[0].id].registered)
     if counts[top.id].registered:
         values = workshop_values(school, top, mapping, origin)
+        # An upcoming top has no attendance yet; saying so stops "how many came to the most
+        # popular one" from being answered as if the figure were missing.
+        not_held = "; upcoming, not held yet" if any(w.id == top.id for w, _ in upcoming) else ""
         text += (
             f" Most registered: {values['workshop_name']} on {values['date']}"
-            f" ({SCHOOL_REGISTERED}: {counts[top.id].registered})."
+            f" ({SCHOOL_REGISTERED}: {counts[top.id].registered}{not_held})."
         )
+    if past:
+        best, best_mapping = max(past, key=lambda row: counts[row[0].id].attended)
+        if counts[best.id].attended:
+            values = workshop_values(school, best, best_mapping, origin)
+            text += (
+                f" Best attended of those held: {values['workshop_name']} on {values['date']}"
+                f" ({counts[best.id].attended} live attendees of {counts[best.id].registered}"
+                " registrations)."
+            )
     return text
 
 

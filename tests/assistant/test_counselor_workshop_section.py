@@ -210,6 +210,19 @@ def test_summary_totals_this_schools_counts_and_names_the_most_registered(db, sc
     assert "Your school's totals across all 3 listed: 7 registrations from 7 different people (by email)" in summary
     assert "across the 1 held: 5 registrations and 4 live attendees." in summary
     assert "Most registered: Popular Night" in summary and "(your school's registrations: 5)" in summary
+    assert "Best attended of those held: Popular Night" in summary and "(4 live attendees of 5 registrations)" in summary
+
+
+def test_summary_marks_an_upcoming_top_workshop_and_names_the_best_attended_held_one(db, school):
+    held = add_webinar(db, school.id, NOW - timedelta(days=3), name="Held Night")
+    big = add_webinar(db, school.id, NOW + timedelta(days=3), name="Big Night")
+    _register(db, held, school.id, n=2, attended=True)
+    _register(db, held, school.id)
+    _register(db, big, school.id, n=6)
+    summary = school_workshop_section(db, school, NOW).splitlines()[1]
+    assert "Most registered: Big Night" in summary
+    assert "(your school's registrations: 6; upcoming, not held yet)" in summary
+    assert "Best attended of those held: Held Night" in summary and "(2 live attendees of 3 registrations)" in summary
 
 
 def test_summary_counts_a_family_at_several_workshops_once(db, school):
