@@ -215,3 +215,9 @@ def test_gaps_lead_with_cmm_resources_and_never_suggest_one_on_one_advising():
     assert "lead with what CMM does have" in prompt
     assert "Never suggest or offer a 1:1" in prompt
     assert "even where a source or the team guidance below mentions one" in prompt
+
+
+def test_college_specific_questions_ask_which_college():
+    prompt = _prompt()
+    assert "has not said which college, ask which one in a single short question" in prompt
+    assert "do not guess a college" in prompt
