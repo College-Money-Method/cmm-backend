@@ -156,6 +156,11 @@ def test_every_answer_ends_with_a_next_step_and_followups():
     assert "End every answer with a next step for the counselor" in prompt
     assert "the question asking for it is the next step" in prompt
     assert "<!-- followups: first | second -->" in prompt and "under eight words each" in prompt
+    assert 'never something you would ask them: not "Which college?"' in prompt
+
+
+def test_merge_tags_stay_inside_copy_blocks():
+    assert 'outside a block never write a {{merge_tag}}: say "the Resource Center password"' in _prompt()
 
 
 def test_greeting_offers_hub_help_from_the_user_guide():
@@ -251,3 +256,9 @@ def test_college_specific_questions_ask_which_college():
     prompt = _prompt()
     assert "has not said which college, ask which one in a single short question" in prompt
     assert "do not guess a college" in prompt
+
+
+def test_links_keep_their_own_page_name_and_the_counselor_is_never_sent_to_a_counselor():
+    prompt = _prompt()
+    assert "never one page's name on another page's URL" in prompt
+    assert "never tell them to ask or see a school counselor" in prompt

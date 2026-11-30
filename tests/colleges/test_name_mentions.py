@@ -15,7 +15,8 @@ NAMES = [
     "Wheaton College (IL)", "Wheaton College (MA)", "St. John's College - Annapolis",
     "Ohio State University - Columbus", "Ohio University", "Hope College", "University of Chicago",
     "University of Notre Dame", "Texas A & M University", "The College of New Jersey",
-    "Brigham Young University(2)", "Butler University",
+    "Brigham Young University(2)", "Butler University", "University of Miami", "Miami University (Ohio)",
+    "University of Florida",
 ]
 IDS = {name: uuid.uuid4() for name in NAMES}
 INDEX = MentionIndex([(i, n) for n, i in IDS.items()])
@@ -40,6 +41,8 @@ def found(text: str, limit: int = 3) -> list[str]:
     ("the College of New Jersey", ["The College of New Jersey"]),
     ("BYU", ["Brigham Young University(2)"]),
     ("Butler", ["Butler University"]),
+    ("I'm applying to UF and UM", ["University of Florida", "University of Miami"]),
+    ("University of Miami or Miami University?", ["University of Miami", "Miami University (Ohio)"]),
 ])
 def test_finds_everyday_names(text, expected):
     assert found(text) == expected
@@ -56,6 +59,8 @@ def test_a_name_shared_by_two_colleges_lists_both():
     "you must apply early",  # initials only in capitals
     "University of California campuses",  # names four campuses: says nothing
     "How does the CSS Profile work?",
+    "colleges near Miami",  # a city naming two different colleges
+    "um, what about aid?",  # short names only in capitals
 ])
 def test_ignores_words_that_are_not_a_college(text):
     assert found(text) == []

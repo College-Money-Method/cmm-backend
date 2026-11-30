@@ -11,7 +11,8 @@ explorer's display names ("Purdue University - West Lafayette", "Wheaton College
   leading "University of"/"College of" when more than one word is left ("Notre
   Dame"; not "Chicago", a city first);
 - system short forms with the campus ("UC Berkeley", "UT Austin", "UMass Boston");
-- the initials ("UCLA", "MIT", "NYU").
+- the initials ("UCLA", "MIT", "NYU");
+- a few short names too short to be initials ("UM", "UF"), from ``_SHORT_NAMES``.
 
 A one-word form only counts when written capitalized ("Purdue", not "purdue"), and
 initials only in capitals, so everyday words ("butler", "fit") do not match; a
@@ -43,8 +44,16 @@ _US_STATES = {
     "missouri", "montana", "nebraska", "nevada", "ohio", "oklahoma", "oregon", "pennsylvania",
     "tennessee", "texas", "utah", "vermont", "virginia", "washington", "wisconsin", "wyoming",
 }
-# One-word forms that are mostly not the college: "Hope this helps", "American families".
-_COMMON_WORDS = {"hope", "union", "american", "catholic", "temple", "pace", "kings"}
+# One-word forms that are mostly not the college: "Hope this helps", "American families",
+# or a city that names a different college ("Miami" is far more often the University of Miami
+# than Miami University in Ohio; the full names still match).
+_COMMON_WORDS = {"hope", "union", "american", "catholic", "temple", "pace", "kings", "miami"}
+# Two-letter names counselors write, as written (capitals) -> a word form of the college.
+# Kept to names with one common meaning in counselors' messages.
+_SHORT_NAMES = {
+    "UM": ("university", "of", "miami"),
+    "UF": ("university", "of", "florida"),
+}
 MAX_SHARED = 3  # a multi-word form naming more colleges than this is dropped
 
 
@@ -108,6 +117,10 @@ class MentionIndex:
             if len(ids) == 1 or (len(key.words) > 1 and not key.initials and len(ids) <= MAX_SHARED)
         }
         self._longest = max((len(k.words) for k in self._keys), default=0)
+        self._short = {
+            short: ids for short, form in _SHORT_NAMES.items()
+            if (ids := self._keys.get(_Key(form))) and len(ids) == 1
+        }
 
     def find(self, text: str, limit: int) -> list[uuid.UUID]:
         """Colleges mentioned in ``text``, in order of first mention, at most ``limit``."""
@@ -130,6 +143,8 @@ class MentionIndex:
         if len(words) > 1:
             return self._keys.get(_Key(words))
         raw = window[0][1]
+        if raw in self._short:
+            return self._short[raw]
         if raw.isupper() and len(raw) >= 3 and (ids := self._keys.get(_Key(words, initials=True))):
             return ids
         return self._keys.get(_Key(words)) if raw[:1].isupper() else None
