@@ -65,7 +65,8 @@ def chat(body: CounselorChatIn, user: CounselorAssistantUser, db: DbDep) -> Stre
         message=body.message,
         scope=scope,
         build_prompt=counselor_prompt_builder(
-            db, school, user.user_id, card_type=body.card_type, message=body.message
+            db, school, user.user_id, card_type=body.card_type, message=body.message,
+            conversation_id=body.conversation_id,
         ),
         profile={"school_id": str(school.id)},
         school_slug=school.slug,

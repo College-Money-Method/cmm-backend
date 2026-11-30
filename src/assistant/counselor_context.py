@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from sqlalchemy.orm import Session
 
 from src.assistant.counselor_card_context import card_prompt
+from src.assistant.counselor_college_pages import college_pages_section
 from src.assistant.counselor_prompt import build_counselor_prompt
 from src.assistant.counselor_template_values import (
     fill_template_chunks,
@@ -41,10 +42,12 @@ def counselor_prompt_builder(
     guidance: str | None = None,
     card_type: str | None = None,
     message: str = "",
+    conversation_id: uuid.UUID | None = None,
 ) -> Callable[[list[RetrievedChunk]], str]:
     """A ``build_prompt`` for ``run_chat_turn``; ``guidance`` overrides the admin sections (eval only),
-    ``card_type`` names the Hub job card the message came from, and ``message`` picks the
-    workshop template for a workshop email."""
+    ``card_type`` names the Hub job card the message came from, ``message`` picks the
+    workshop template for a workshop email, and ``message`` plus the counselor's earlier
+    messages in ``conversation_id`` pick the colleges whose aid pages are listed."""
     now = datetime.now(UTC)
     workshops = school_workshop_section(db, school, now)
     if guidance is None:
@@ -59,8 +62,11 @@ def counselor_prompt_builder(
     workshop_template = workshop_template_section(
         db, school, message, card_type, values, origin or None, now
     )
+    college_pages = college_pages_section(
+        db, message, audience=COUNSELOR_AUDIENCE, owner_id=user_id, conversation_id=conversation_id
+    )
     return lambda chunks: build_counselor_prompt(
         fill_template_chunks(chunks, values), school, workshops, guidance, values_section, asker_name,
-        origin=origin, card=card, workshop_template=workshop_template,
+        origin=origin, card=card, workshop_template=workshop_template, college_pages=college_pages,
         offer_paul=card_type != FAMILY_ADVISING_CARD,
     )

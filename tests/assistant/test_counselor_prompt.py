@@ -120,13 +120,42 @@ def test_honest_workshop_figures_and_no_school_reach():
     assert "Your school's program" not in prompt and "families reached" not in prompt
 
 
-def test_figures_are_workshop_totals_and_school_numbers_point_to_hub_analytics():
+def test_figures_are_the_schools_own_counts_matching_hub_analytics():
     prompt = build_counselor_prompt([make_chunk()], SCHOOL, WORKSHOPS, origin="https://cmm.example")
-    assert '"Total registrations for this workshop: 42"' in prompt and "never call it the school's" in prompt
-    assert "from the Summary line; never count or rank them yourself" in prompt
+    assert "the counselor's own school's counts, the same ones the [Counselor Hub Analytics page]" in prompt
+    assert "Total registrations for this workshop" not in prompt and "school-level numbers" not in prompt
+    assert "from the Summary line; never add up, count or rank them yourself" in prompt
+    assert "give each figure once, the same way every time" in prompt
+    assert "use the Summary's \"different people\" figure" in prompt
     assert "only from its own grade label" in prompt
-    assert "the Assistant doesn't have school-level numbers" in prompt
+    assert "a breakdown by grade, recording and video views" in prompt and "any other school's figures" in prompt
     assert "[Counselor Hub Analytics page](https://cmm.example/hub/analytics)" in prompt
+
+
+def test_college_pages_are_listed_only_when_given_and_may_be_linked():
+    assert "College pages (" not in _prompt()
+    section = "College pages (test):\n- Purdue (IN): financial aid office: https://purdue.example/aid"
+    prompt = build_counselor_prompt([make_chunk()], SCHOOL, WORKSHOPS, college_pages=section)
+    assert f"{WORKSHOPS}\n\n{section}" in prompt
+    assert 'link its financial aid office and net price calculator from there' in prompt
+    assert 'a college\'s pages under "College pages"' in prompt
+
+
+def test_outside_scholarships_get_criteria_and_search_sites_not_a_handback():
+    prompt = _prompt()
+    assert "never send the question back to the counselor" in prompt
+    assert "how many students can apply" in prompt and "the work it takes" in prompt
+    assert "the award size and whether it renews each year" in prompt
+    assert "https://bigfuture.collegeboard.org/scholarship-search" in prompt
+    assert "https://studentaid.gov/understand-aid/types/scholarships" in prompt
+    assert "https://www.careeronestop.org/Toolkit/Training/find-scholarships.aspx" in prompt
+
+
+def test_every_answer_ends_with_a_next_step_and_followups():
+    prompt = _prompt()
+    assert "End every answer with a next step for the counselor" in prompt
+    assert "the question asking for it is the next step" in prompt
+    assert "<!-- followups: first | second -->" in prompt and "under eight words each" in prompt
 
 
 def test_greeting_offers_hub_help_from_the_user_guide():
@@ -173,6 +202,7 @@ def test_family_advising_card_turns_off_the_paul_offer(monkeypatch):
     monkeypatch.setattr(counselor_context, "build_counselor_prompt", lambda *a, **k: seen.update(k) or "")
     monkeypatch.setattr(counselor_context, "school_workshop_section", lambda *a: "")
     monkeypatch.setattr(counselor_context, "workshop_template_section", lambda *a: "")
+    monkeypatch.setattr(counselor_context, "college_pages_section", lambda *a, **k: "")
     monkeypatch.setattr(counselor_context, "resolve_counselor_name", lambda *a: ("Jane", "", "Jane"))
     for card, offered in (("family_advising", False), (None, True), ("grade_checklist", True)):
         counselor_context.counselor_prompt_builder(None, SCHOOL, None, guidance="", card_type=card)([])

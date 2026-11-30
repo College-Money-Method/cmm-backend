@@ -117,10 +117,11 @@ def test_upcoming_workshop_survives_a_full_past_month(db, school):
     assert "Next Up" in text and "Past 00" in text and f"Past {MAX_WORKSHOPS + 1:02d}" not in text
 
 
-def _register(db, webinar, school_id, *, attended=False, n=1):
+def _register(db, webinar, school_id, *, attended=False, n=1, email=None):
     db.add_all(
         WorkshopRegistration(
-            webinar_id=webinar.id, school_id=school_id, email=f"p{uuid.uuid4().hex[:8]}@example.com",
+            webinar_id=webinar.id, school_id=school_id,
+            email=email or f"p{uuid.uuid4().hex[:8]}@example.com",
             first_name="Pat", last_name="Parent", attended=attended,
         )
         for _ in range(n)
@@ -128,7 +129,8 @@ def _register(db, webinar, school_id, *, attended=False, n=1):
     db.commit()
 
 
-def test_upcoming_workshop_shows_only_the_session_total(db, school):
+def test_upcoming_workshop_counts_only_this_schools_registrations(db, school):
+    """Matches Hub Analytics: a shared webinar shows this school's rows only."""
     other = School(id=uuid.uuid4(), name="B High", slug="b-high")
     db.add(other)
     db.commit()
@@ -136,16 +138,14 @@ def test_upcoming_workshop_shows_only_the_session_total(db, school):
     db.add(section.PortalMapping(school_id=other.id, webinar_id=webinar.id))
     _register(db, webinar, school.id, n=2)
     _register(db, webinar, other.id, n=3)
-    _register(db, webinar, None)  # no school on record still counts toward the total
+    _register(db, webinar, None)  # no school on record: not this school's
     text = school_workshop_section(db, school, NOW)
-    assert "total registrations for this workshop: 6" in text
-    assert "attended" not in text
-    # The total only: never the school's own share, who registered, or the other school.
-    assert "your school" not in text
+    assert "your school's registrations: 2" in text
+    assert "attendees" not in text.split("\n- ", 1)[1]  # not held yet: no attendance on the line
     assert "Pat" not in text and "Parent" not in text and "@example.com" not in text and "B High" not in text
 
 
-def test_held_workshop_adds_attendance(db, school):
+def test_held_workshop_adds_this_schools_attendance(db, school):
     other = School(id=uuid.uuid4(), name="B High", slug="b-high")
     db.add(other)
     webinar = add_webinar(db, school.id, NOW - timedelta(days=3))
@@ -153,13 +153,12 @@ def test_held_workshop_adds_attendance(db, school):
     _register(db, webinar, school.id)
     _register(db, webinar, other.id, attended=True)
     text = school_workshop_section(db, school, NOW)
-    assert "total registrations for this workshop: 4; total attended: 3" in text
-    assert "your school" not in text
+    assert "your school's registrations: 3; your school's live attendees: 2" in text
 
 
 def test_workshop_with_no_registrations_shows_zeros(db, school):
     add_webinar(db, school.id, NOW + timedelta(days=3))
-    assert "total registrations for this workshop: 0" in school_workshop_section(db, school, NOW)
+    assert "your school's registrations: 0" in school_workshop_section(db, school, NOW)
 
 
 def _current_cycle(db, began):
@@ -196,17 +195,36 @@ def test_ahead_window_runs_to_the_cycle_end_within_bounds(db, school):
     assert section.ahead_window_end(db, NOW) == NOW + timedelta(days=section.AHEAD_DAYS)
 
 
-def test_summary_counts_held_and_upcoming_and_names_the_most_registered(db, school):
+def test_summary_totals_this_schools_counts_and_names_the_most_registered(db, school):
+    other = School(id=uuid.uuid4(), name="B High", slug="b-high")
+    db.add(other)
     popular = add_webinar(db, school.id, NOW - timedelta(days=3), name="Popular Night")
     quiet = add_webinar(db, school.id, NOW + timedelta(days=3), name="Quiet Night")
     add_webinar(db, school.id, NOW + timedelta(days=9), name="Later Night")
-    _register(db, popular, school.id, n=5)
+    _register(db, popular, school.id, n=4, attended=True)
+    _register(db, popular, school.id)
     _register(db, quiet, school.id, n=2)
+    _register(db, quiet, other.id, n=9)  # another school's crowd never ranks or totals here
     summary = school_workshop_section(db, school, NOW).splitlines()[1]
     assert summary.startswith("Summary: 1 held so far this cycle and 2 upcoming are listed below.")
-    assert "Most registered: Popular Night" in summary and "(total registrations for this workshop: 5)" in summary
+    assert "Your school's totals across all 3 listed: 7 registrations from 7 different people (by email)" in summary
+    assert "across the 1 held: 5 registrations and 4 live attendees." in summary
+    assert "Most registered: Popular Night" in summary and "(your school's registrations: 5)" in summary
+
+
+def test_summary_counts_a_family_at_several_workshops_once(db, school):
+    first = add_webinar(db, school.id, NOW + timedelta(days=3), name="First Night")
+    second = add_webinar(db, school.id, NOW + timedelta(days=9), name="Second Night")
+    _register(db, first, school.id, email="family@example.com")
+    _register(db, second, school.id, email=" Family@Example.com ")
+    _register(db, second, school.id)
+    summary = school_workshop_section(db, school, NOW).splitlines()[1]
+    assert "3 registrations from 2 different people" in summary
+    assert "held:" not in summary  # nothing held yet
 
 
 def test_summary_names_no_top_workshop_without_registrations(db, school):
     add_webinar(db, school.id, NOW + timedelta(days=3))
-    assert "Most registered" not in school_workshop_section(db, school, NOW)
+    text = school_workshop_section(db, school, NOW)
+    assert "Most registered" not in text
+    assert "0 registrations from 0 different people" in text
