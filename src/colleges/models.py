@@ -51,6 +51,9 @@ class College(Base):
     region: Mapped[str] = mapped_column(Text, nullable=False)
     control: Mapped[str] = mapped_column(Text, nullable=False)  # 'public' | 'private'
     unitid: Mapped[int | None] = mapped_column(Integer)  # federal IPEDS UNITID; admin only
+    # The college's own pages, from IPEDS HD (FAIDURL / NPRICURL) by unitid; see aid_urls.py.
+    financial_aid_url: Mapped[str | None] = mapped_column(Text)
+    net_price_calculator_url: Mapped[str | None] = mapped_column(Text)
     hidden_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))  # hidden, history kept
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
