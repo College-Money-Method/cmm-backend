@@ -4,8 +4,10 @@ The school's mapped webinars from the start of the current cycle (at least the
 last 30 days, at most a year) to the end of the current cycle (at least 120 days,
 at most a year ahead), upcoming ones first, under a one-line summary. Values come from the
 same builder the emails use, so a drafted date, time and link match what
-families would receive. Each line also carries registration (and, once held,
-attendance) counts: the workshop's own totals, never one school's share. The resource-center password, contact emails and registrants are never read in.
+families would receive. Each line also carries the school's own registration (and,
+once held, live attendance) counts, counted as Hub Analytics counts them, and the
+summary totals them. The resource-center password, contact emails and registrants
+are never read in.
 """
 
 from __future__ import annotations
@@ -16,7 +18,12 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from src.assistant.counselor_workshop_counts import TOTAL_REGISTERED, WorkshopCounts, workshop_counts
+from src.assistant.counselor_workshop_counts import (
+    SCHOOL_REGISTERED,
+    WorkshopCounts,
+    distinct_registrants,
+    workshop_counts,
+)
 from src.cycles.models import Cycle
 from src.emails.school_links import email_origin
 from src.emails.workshop_merge_tags import build_workshop_merge_replacements
@@ -94,7 +101,9 @@ def school_workshop_section(db, school: School, now: datetime) -> str:
         return f"{SECTION_HEADER}\n{EMPTY_SECTION}"
 
     origin = email_origin() or None
-    counts = workshop_counts(db, [w.id for w, _ in upcoming + past])
+    webinar_ids = [w.id for w, _ in upcoming + past]
+    counts = workshop_counts(db, school.id, webinar_ids)
+    people = distinct_registrants(db, school.id, webinar_ids)
     lines = [_line(school, w, m, origin, counts[w.id], is_past=False) for w, m in upcoming]
     if lines:
         # Anchors "our next workshop" to one line instead of leaving the model to compare dates.
@@ -102,22 +111,40 @@ def school_workshop_section(db, school: School, now: datetime) -> str:
     lines += [_line(school, w, m, origin, counts[w.id], is_past=True) for w, m in past]
     if len(lines) == MAX_WORKSHOPS:
         lines.append(CAPPED_NOTE)
-    return "\n".join([SECTION_HEADER, _summary(school, upcoming, past, counts, origin), *lines])
+    return "\n".join([SECTION_HEADER, _summary(school, upcoming, past, counts, people, origin), *lines])
 
 
 def _summary(
-    school: School, upcoming: list, past: list, counts: dict[uuid.UUID, WorkshopCounts], origin: str | None
+    school: School,
+    upcoming: list,
+    past: list,
+    counts: dict[uuid.UUID, WorkshopCounts],
+    people: int,
+    origin: str | None,
 ) -> str:
-    """Counts the list for the model, so "how many are left" and "which drew the most"
-    are read off one line instead of tallied (or misranked) from many."""
+    """Counts the list for the model, so "how many are left", "how many came" and "which
+    drew the most" are read off one line instead of tallied (or misranked) from many."""
     text = f"Summary: {len(past)} held so far this cycle and {len(upcoming)} upcoming are listed below."
     rows = upcoming + past
+    registered = sum(counts[w.id].registered for w, _ in rows)
+    text += (
+        f" Your school's totals across all {len(rows)} listed: {registered} registrations"
+        f" from {people} different people (by email)"
+    )
+    if past:
+        held_registered = sum(counts[w.id].registered for w, _ in past)
+        attended = sum(counts[w.id].attended for w, _ in past)
+        text += (
+            f"; across the {len(past)} held: {held_registered} registrations and"
+            f" {attended} live attendees"
+        )
+    text += "."
     top, mapping = max(rows, key=lambda row: counts[row[0].id].registered)
     if counts[top.id].registered:
         values = workshop_values(school, top, mapping, origin)
         text += (
             f" Most registered: {values['workshop_name']} on {values['date']}"
-            f" ({TOTAL_REGISTERED}: {counts[top.id].registered})."
+            f" ({SCHOOL_REGISTERED}: {counts[top.id].registered})."
         )
     return text
 
