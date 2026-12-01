@@ -128,8 +128,17 @@ def test_figures_are_the_schools_own_counts_matching_hub_analytics():
     assert "give each figure once, the same way every time" in prompt
     assert "use the Summary's \"different people\" figure" in prompt
     assert "only from its own grade label" in prompt
-    assert "a breakdown by grade, recording and video views" in prompt and "any other school's figures" in prompt
+    assert "Not given here: recording and video views" in prompt and "any other school's figures" in prompt
+    assert 'use the "by grade" figures exactly as given' in prompt
+    assert "can add up to more than the registrations" in prompt
     assert "[Counselor Hub Analytics page](https://cmm.example/hub/analytics)" in prompt
+
+
+def test_registration_details_are_counts_never_who_registered():
+    prompt = _prompt()
+    assert "give its total, its split by grade" in prompt
+    assert "Never name, list or describe the people who registered or attended" in prompt
+    assert "the Assistant shares counts only" in prompt
 
 
 def test_college_pages_are_listed_only_when_given_and_may_be_linked():

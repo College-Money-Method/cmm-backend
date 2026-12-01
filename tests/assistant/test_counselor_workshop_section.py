@@ -117,12 +117,12 @@ def test_upcoming_workshop_survives_a_full_past_month(db, school):
     assert "Next Up" in text and "Past 00" in text and f"Past {MAX_WORKSHOPS + 1:02d}" not in text
 
 
-def _register(db, webinar, school_id, *, attended=False, n=1, email=None):
+def _register(db, webinar, school_id, *, attended=False, n=1, email=None, grade=None):
     db.add_all(
         WorkshopRegistration(
             webinar_id=webinar.id, school_id=school_id,
             email=email or f"p{uuid.uuid4().hex[:8]}@example.com",
-            first_name="Pat", last_name="Parent", attended=attended,
+            first_name="Pat", last_name="Parent", attended=attended, grade=grade,
         )
         for _ in range(n)
     )
@@ -154,6 +154,31 @@ def test_held_workshop_adds_this_schools_attendance(db, school):
     _register(db, webinar, other.id, attended=True)
     text = school_workshop_section(db, school, NOW)
     assert "your school's registrations: 3; your school's live attendees: 2" in text
+
+
+def test_lines_and_summary_split_this_schools_counts_by_grade(db, school):
+    other = School(id=uuid.uuid4(), name="B High", slug="b-high")
+    db.add(other)
+    held = add_webinar(db, school.id, NOW - timedelta(days=3), name="Held Night")
+    soon = add_webinar(db, school.id, NOW + timedelta(days=3), name="Soon Night")
+    _register(db, held, school.id, n=2, grade="12th", attended=True)
+    _register(db, held, school.id, grade="12th,10th", attended=True)  # two students: counts under both
+    _register(db, held, school.id, grade=" 9th ")
+    _register(db, held, school.id)  # no grade given
+    _register(db, held, other.id, n=5, grade="11th", attended=True)  # never counted here
+    _register(db, soon, school.id, grade="11th")
+    text = school_workshop_section(db, school, NOW)
+    held_line = next(line for line in text.splitlines() if line.startswith("- Held Night"))
+    assert (
+        "your school's registrations: 5 (by grade: 9th 1, 10th 1, 12th 3, grade not given 1);"
+        " your school's live attendees: 3 (by grade: 10th 1, 12th 3)"
+    ) in held_line
+    soon_line = next(line for line in text.splitlines() if line.startswith("- Soon Night"))
+    assert "your school's registrations: 1 (by grade: 11th 1)" in soon_line
+    summary = text.splitlines()[1]
+    assert "Registrations by grade across all listed: 9th 1, 10th 1, 11th 1, 12th 3, grade not given 1." in summary
+    assert "Live attendees by grade across the held: 10th 1, 12th 3." in summary
+    assert "Pat" not in text and "@example.com" not in text
 
 
 def test_workshop_with_no_registrations_shows_zeros(db, school):

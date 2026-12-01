@@ -5,14 +5,15 @@ last 30 days, at most a year) to the end of the current cycle (at least 120 days
 at most a year ahead), upcoming ones first, under a one-line summary. Values come from the
 same builder the emails use, so a drafted date, time and link match what
 families would receive. Each line also carries the school's own registration (and,
-once held, live attendance) counts, counted as Hub Analytics counts them, and the
-summary totals them. The resource-center password, contact emails and registrants
-are never read in.
+once held, live attendance) counts, counted as Hub Analytics counts them and split by
+grade, and the summary totals them. The resource-center password, contact emails and
+who registered (names, emails) are never read in.
 """
 
 from __future__ import annotations
 
 import uuid
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
@@ -21,6 +22,7 @@ from sqlalchemy.orm import selectinload
 from src.assistant.counselor_workshop_counts import (
     SCHOOL_REGISTERED,
     WorkshopCounts,
+    describe_grades,
     distinct_registrants,
     workshop_counts,
 )
@@ -139,6 +141,10 @@ def _summary(
             f" {attended} live attendees"
         )
     text += "."
+    if split := describe_grades(sum((counts[w.id].registered_by_grade for w, _ in rows), Counter())):
+        text += f" Registrations by grade across all listed: {split}."
+    if split := describe_grades(sum((counts[w.id].attended_by_grade for w, _ in past), Counter())):
+        text += f" Live attendees by grade across the held: {split}."
     top, mapping = max(rows, key=lambda row: counts[row[0].id].registered)
     if counts[top.id].registered:
         values = workshop_values(school, top, mapping, origin)
