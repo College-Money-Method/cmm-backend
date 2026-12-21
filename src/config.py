@@ -105,6 +105,12 @@ class Settings(BaseSettings):
     # Zoom webhook secret token (from Marketplace app → Event Subscriptions)
     zoom_webhook_secret_token: str = ""
 
+    # Adobe Acrobat Sign. The integration key is sent as a Bearer token; the API
+    # base is the account's shard (e.g. https://api.sg1.adobesign.com) and is
+    # looked up from the key when left empty.
+    adobe_sign_integration_key: str = ""
+    adobe_sign_api_base: str = ""
+
     # Vimeo (personal access token — scopes: public private edit upload delete).
     # 'upload' is required because Vimeo treats writing a text-track FILE as an
     # upload; 'delete' is required to replace an existing track for a language.
