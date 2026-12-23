@@ -47,17 +47,26 @@ def _require_enabled() -> None:
         raise HTTPException(status_code=503, detail="Adobe Sign is not configured on this server")
 
 
+# Acrobat Sign sends no invitation when the signer is the account that sends the
+# agreement (it lands in that account's own "Action required" queue instead). The
+# admin may own the Adobe account, so the signer is a plus alias of their address:
+# Adobe treats it as someone else and emails it, and Google Workspace delivers
+# plus addresses to the same inbox.
+_SIGNER_ALIAS_TAG = "demo-sign"
+
+
 def sandbox_recipient(email: str | None) -> str:
-    """The admin's own address when it is on the team domain; anything else is refused."""
+    """A plus alias of the admin's team-domain address; anything off the domain is refused."""
     addr = (email or "").strip().lower()
     local, _, domain = addr.rpartition("@")
-    if not local or domain != SANDBOX_DOMAIN:
+    base = local.split("+", 1)[0]
+    if not base or domain != SANDBOX_DOMAIN:
         raise HTTPException(
             status_code=403,
             detail=f"Demo agreements only go to @{SANDBOX_DOMAIN} addresses. "
             f"Sign in with your @{SANDBOX_DOMAIN} account.",
         )
-    return addr
+    return f"{base}+{_SIGNER_ALIAS_TAG}@{domain}"
 
 
 @router.post("/agreements", response_model=SentAgreement)
