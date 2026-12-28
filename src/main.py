@@ -25,6 +25,7 @@ import src.paul_booking.models  # noqa: F401
 import src.storage.models  # noqa: F401
 import src.pages.models  # noqa: F401
 import src.colleges.models  # noqa: F401
+import src.colleges.data_set_models  # noqa: F401
 import src.calculators.models  # noqa: F401
 import src.app_config.models  # noqa: F401
 import src.surveys.models  # noqa: F401
@@ -48,6 +49,7 @@ from src.search.router import router as search_router
 from src.cycles.router import router as cohorts_router
 from src.db import get_supabase
 from src.schools.prospects_router import router as school_prospects_router
+from src.sales.demo_sign_router import router as sales_demo_sign_router
 from src.schools.router import router as schools_router
 from src.schools.hub_src_session_router import router as hub_src_session_router
 from src.workshops.qa_router import router as webinar_qa_router
@@ -61,6 +63,8 @@ from src.pages.router import router as pages_router
 from src.calculators.router import router as calculators_router
 from src.app_config.router import router as app_config_router
 from src.colleges.public_router import router as colleges_public_router
+from src.colleges.data_set_router import admin_router as colleges_data_set_admin_router
+from src.colleges.data_set_router import public_router as colleges_data_set_public_router
 from src.assistant.admin_conversations_router import router as assistant_admin_conversations_router
 from src.assistant.admin_feedback_router import router as assistant_admin_feedback_router
 from src.assistant.admin_router import router as assistant_admin_router
@@ -155,6 +159,8 @@ app.include_router(app_config_router)
 app.include_router(colleges_public_router)
 app.include_router(colleges_admin_router)
 app.include_router(colleges_admin_edit_router)
+app.include_router(colleges_data_set_admin_router)
+app.include_router(colleges_data_set_public_router)
 app.include_router(assistant_router)
 app.include_router(assistant_counselor_router)
 app.include_router(assistant_counselor_feedback_router)
@@ -180,6 +186,7 @@ app.include_router(emails_broadcast_router)
 app.include_router(emails_automation_router)
 app.include_router(emails_template_router)
 app.include_router(emails_preview_router)
+app.include_router(sales_demo_sign_router)
 
 
 @app.get("/health")

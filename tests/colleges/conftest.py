@@ -18,7 +18,7 @@ from sqlalchemy.pool import StaticPool
 import src.main  # noqa: F401  (registers every model so relationship strings resolve)
 from src.auth.deps import get_current_user
 from src.auth.schemas import CurrentUser
-from src.colleges import admin_edit_router, admin_router
+from src.colleges import admin_edit_router, admin_router, data_set_router
 from src.colleges.models import College
 from src.colleges.name_key import normalize_name
 from src.db.base import Base
@@ -26,7 +26,10 @@ from src.db.client import get_supabase
 from src.db.deps import get_db
 from tests.colleges.admin_helpers import ADMIN_ID
 
-TABLES = ("colleges", "college_aid_records", "app_config")
+TABLES = (
+    "colleges", "college_aid_records", "app_config",
+    "college_aid_profiles", "college_scholarships", "college_scholarship_criteria",
+)
 
 
 @pytest.fixture
@@ -75,6 +78,7 @@ def client(db, acting_as):
     app = FastAPI()
     app.include_router(admin_router.router)
     app.include_router(admin_edit_router.router)
+    app.include_router(data_set_router.admin_router)
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_supabase] = lambda: None
     app.dependency_overrides[get_current_user] = lambda: acting_as.user
