@@ -1,4 +1,4 @@
-"""SQLAlchemy models for sales and invoices."""
+"""SQLAlchemy models for sales, invoices and the cohort rate card."""
 
 from __future__ import annotations
 
@@ -6,7 +6,19 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, Date, Enum, ForeignKey, Index, Integer, Numeric, Text, Uuid
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Date,
+    Enum,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    Text,
+    UniqueConstraint,
+    Uuid,
+)
 from sqlalchemy.dialects.postgresql import TIMESTAMP
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
@@ -77,3 +89,32 @@ class Invoice(Base):
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now())
 
     sale: Mapped[Sale] = relationship(back_populates="invoices")
+
+
+# Enrollment tiers on the rate card, by grade 9–12 enrollment: under 250,
+# 250 to 500 inclusive, over 500.
+ENROLLMENT_TIERS = ("under_250", "250_500", "over_500")
+
+
+class CohortPrice(Base):
+    """List price on a cycle's rate card: annual price per school for one cohort
+    and enrollment tier. What a school actually signed for stays on the sale
+    (``contract_rate``)."""
+
+    __tablename__ = "cohort_prices"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    cycle_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("cycles.id", ondelete="CASCADE"), nullable=False)
+    cohort_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("cohorts.id", ondelete="CASCADE"), nullable=False)
+    enrollment_tier: Mapped[str] = mapped_column(Text, nullable=False)
+    annual_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("cycle_id", "cohort_id", "enrollment_tier", name="uq_cohort_prices_cycle_cohort_tier"),
+        CheckConstraint(
+            "enrollment_tier IN ('under_250', '250_500', 'over_500')", name="ck_cohort_prices_enrollment_tier"
+        ),
+        CheckConstraint("annual_price >= 0", name="ck_cohort_prices_annual_price"),
+        Index("idx_cohort_prices_cohort_id", "cohort_id"),
+    )

@@ -31,7 +31,7 @@ from src.content.video_caption_models import VideoCaptionRecord
 from src.colleges.models import College, CollegeAidRecord
 from src.cycles.models import Cohort, Cycle
 from src.meetings.models import OneOnOneMeeting
-from src.sales.models import Invoice, Sale
+from src.sales.models import CohortPrice, Invoice, Sale
 from src.schools.models import Contact, School, SchoolDateSelector
 from src.settings.models import Setting
 from src.storage.models import StorageFile
@@ -75,6 +75,7 @@ __all__ = [
     "GradeConfig",
     "GradeConfigGoal",
     "GradeSet",
+    "CohortPrice",
     "Invoice",
     "Objective",
     "ObjectiveWorkshop",

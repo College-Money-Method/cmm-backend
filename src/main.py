@@ -51,6 +51,7 @@ from src.db import get_supabase
 from src.schools.prospects_router import router as school_prospects_router
 from src.schools.school_leads_router import router as school_leads_router
 from src.sales.demo_sign_router import router as sales_demo_sign_router
+from src.sales.rate_card_router import router as cohort_prices_router
 from src.schools.router import router as schools_router
 from src.schools.hub_src_session_router import router as hub_src_session_router
 from src.workshops.qa_router import router as webinar_qa_router
@@ -191,6 +192,7 @@ app.include_router(emails_automation_router)
 app.include_router(emails_template_router)
 app.include_router(emails_preview_router)
 app.include_router(sales_demo_sign_router)
+app.include_router(cohort_prices_router)
 
 
 @app.get("/health")
