@@ -1,7 +1,7 @@
 """FastAPI router for guest contact submissions."""
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from sqlalchemy import and_, case, func
@@ -11,12 +11,12 @@ from src.auth.deps import AdminDep
 from src.auth.rate_limit import allow, client_ip
 from src.db.deps import DbDep
 from src.guest_contacts.models import GuestContact
+from src.guest_contacts.parent_detection import detect_parent
 from src.guest_contacts.schemas import (
     GuestContactCreate,
     GuestContactDetail,
     GuestContactReceipt,
 )
-from src.guest_contacts.parent_detection import detect_parent
 from src.guest_contacts.spam_detection import ADMIN_MARKED, ADMIN_RESTORED, detect_spam
 from src.schools.school_leads import school_for_contact
 
@@ -85,7 +85,10 @@ def submit_guest_contact(body: GuestContactCreate, request: Request, db: DbDep):
         gc = GuestContact(**fields)
         try:
             if wants_school and attempt < 3:
-                gc.school_id = school_for_contact(db, school_name=school_name, state=body.state.upper()).id
+                gc.school_id = school_for_contact(
+                    db, school_name=school_name, state=body.state.upper(),
+                    city=(body.city or "").strip() or None, enrollment=body.enrollment,
+                ).id
             db.add(gc)
             db.commit()
             break
@@ -240,7 +243,7 @@ def set_guest_contact_resolved(
     gc = db.query(GuestContact).filter(GuestContact.id == gc_id).first()
     if not gc:
         raise HTTPException(status_code=404, detail="Guest contact not found")
-    gc.resolved_at = datetime.now(timezone.utc) if resolved else None
+    gc.resolved_at = datetime.now(UTC) if resolved else None
     db.commit()
     db.refresh(gc)
     return GuestContactDetail.model_validate(gc)

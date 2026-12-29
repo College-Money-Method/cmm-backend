@@ -16,6 +16,7 @@ from src.auth.deps import AdminDep
 from src.cycles.models import Cohort
 from src.db.deps import DbDep
 from src.guest_contacts.models import GuestContact
+from src.sales.rate_card import enrollment_tier
 from src.schools.models import School
 from src.schools.school_lead_schemas import (
     LeadCohortAssign,
@@ -62,6 +63,7 @@ def list_school_leads(
         name = " ".join(p for p in (gc.first_name, gc.last_name) if p) if gc else None
         out.append(SchoolLead(
             school_id=s.id, school_name=s.name, city=s.city, state=s.state, source=s.prospect_source,
+            enrollment=s.enrollment_9_12, enrollment_tier=enrollment_tier(s.enrollment_9_12),
             created_at=s.created_at, guest_contact_id=gc.id if gc else None, contact_name=name or None,
             email=gc.email if gc else None, role=gc.role if gc else None,
             message=gc.message[:_MESSAGE_PREVIEW] if gc else None,

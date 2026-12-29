@@ -19,6 +19,10 @@ class SchoolLead(BaseModel):
     school_name: str
     city: str | None = None
     state: str | None = None
+    # Grade 9–12 enrollment and its price tier ("under_250", "250_500",
+    # "over_500"); null when the school has not told us.
+    enrollment: int | None = None
+    enrollment_tier: str | None = None
     source: str | None = None
     created_at: datetime | None = None
     guest_contact_id: uuid.UUID | None = None

@@ -17,6 +17,7 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from src.cycles.models import Cohort
+from src.schools.cohort_rules import cohort_rule
 from src.schools.models import School
 from src.schools.prospect_matching import find_prospect_match
 from src.schools.slug_utils import RESERVED_SLUGS, unique_slug_db
@@ -48,58 +49,60 @@ class CohortSuggestion:
 
 
 def suggest_cohorts(db: Session, schools: list[School]) -> dict[uuid.UUID, CohortSuggestion]:
-    """For each school, the cohort that already holds the most schools in its state.
+    """For each school, the cohort the PRD's city and state rules put it in.
 
-    Cohorts carry no region of their own, so where their schools are is the only
-    signal. Ties go to the alphabetically first cohort so the pick is stable.
-    A school with no state, or a state no cohort covers, gets no suggestion.
+    The rule names a cohort by code (see ``cohort_rules``); a school whose rule
+    cohort does not exist here, or whose state no rule covers, gets no
+    suggestion and Paul picks one himself.
     """
-    states = {s.state.upper() for s in schools if s.state}
-    if not states:
+    rules = {s.id: cohort_rule(s.city, s.state) for s in schools}
+    names = {r.cohort_name.upper() for r in rules.values() if r}
+    if not names:
         return {}
-    state_col = func.upper(School.state)
-    rows = db.execute(
-        select(state_col, Cohort.id, Cohort.name, func.count())
-        .join(Cohort, School.cohort_id == Cohort.id)
-        .where(state_col.in_(states))
-        .group_by(state_col, Cohort.id, Cohort.name)
-    ).all()
-    # Most schools first, then name, so the first row seen per state is the pick.
-    best: dict[str, tuple[int, str, uuid.UUID]] = {}
-    for state, cohort_id, name, count in sorted(rows, key=lambda r: (-r[3], r[2].lower())):
-        best.setdefault(state, (count, name, cohort_id))
+    cohorts = {
+        c.name.upper(): c for c in db.scalars(select(Cohort).where(func.upper(Cohort.name).in_(names)))
+    }
     out: dict[uuid.UUID, CohortSuggestion] = {}
-    for s in schools:
-        pick = best.get((s.state or "").upper())
-        if pick:
-            count, name, cohort_id = pick
-            noun = "school" if count == 1 else "schools"
-            out[s.id] = CohortSuggestion(cohort_id, name, f"{count} {s.state.upper()} {noun} already in {name}")
+    for school_id, rule in rules.items():
+        cohort = cohorts.get(rule.cohort_name.upper()) if rule else None
+        if cohort:
+            out[school_id] = CohortSuggestion(cohort.id, cohort.name, rule.reason)
     return out
 
 
-def school_for_contact(db: Session, *, school_name: str, state: str) -> School:
+def school_for_contact(
+    db: Session, *, school_name: str, state: str, city: str | None = None, enrollment: int | None = None
+) -> School:
     """The school a contact enquiry is about: an existing match, or a new lead.
 
     Matching is by normalised name plus state, as for the fit check. A dismissed
-    lead that writes in again is put back on the list. A new school
+    lead that writes in again is put back on the list. City and grade 9–12
+    enrollment (which sets the price tier) only fill gaps, and only on a school
+    still waiting for a cohort: the form is public, so it never overwrites what
+    Paul or the school entered and cannot touch a placed school or customer. A new school
     gets no preview and no password — the contact form only asks to talk.
     Flushes but does not commit; a slug race surfaces as IntegrityError on commit.
     """
     match = find_prospect_match(db, school_name, state)
     if match.school is not None:
         school = match.school
-        if school.lead_dismissed_at is not None and school.cohort_id is None and not school.is_current_customer:
+        unplaced = school.cohort_id is None and not school.is_current_customer
+        if unplaced and school.lead_dismissed_at is not None:
             # Asking again after "Not a fit" is new news: back on the list and
             # in the next morning email.
             school.lead_dismissed_at = None
             school.lead_digest_sent_at = None
+        if unplaced:
+            school.city = school.city or city
+            if school.enrollment_9_12 is None:
+                school.enrollment_9_12 = enrollment
         return school
     slug = unique_slug_db(school_name, db)
     if slug in RESERVED_SLUGS:
         slug = unique_slug_db(f"{school_name} school", db)
     school = School(
-        name=school_name, slug=slug, state=state, is_current_customer=False,
+        name=school_name, slug=slug, city=city, state=state, enrollment_9_12=enrollment,
+        is_current_customer=False,
         prospect_source=CONTACT_FORM_SOURCE,
     )
     db.add(school)

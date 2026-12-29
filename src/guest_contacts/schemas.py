@@ -19,6 +19,11 @@ class GuestContactCreate(BaseModel):
     # off the stored row — the school carries it. Optional so a page cached from
     # before the field existed still submits.
     state: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$", exclude=True)
+    # The school's city (picks the cohort in California and New York) and its
+    # grade 9–12 enrollment (picks the price tier). Like `state`, they go on the
+    # school, not the stored message, and are optional for old cached pages.
+    city: str | None = Field(default=None, max_length=120, exclude=True)
+    enrollment: int | None = Field(default=None, ge=1, le=10000, exclude=True)
 
     # Honeypot. The form renders this hidden and empty; a human never sees it,
     # so anything here means a script filled the page in. Named to look like an
