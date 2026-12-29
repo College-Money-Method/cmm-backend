@@ -83,6 +83,11 @@ class School(Base):
     prospect_source: Mapped[str | None] = mapped_column(Text)
     src_preview_expires_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
     cohort_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("cohorts.id"))
+    # A school a website form created waits in the admin "New schools" list until
+    # it gets a cohort or Paul dismisses it (see src/schools/school_leads.py).
+    lead_dismissed_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
+    # Claimed by the daily new-school email so each lead is announced once.
+    lead_digest_sent_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
     grade_set_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("grade_sets.id", ondelete="SET NULL"), nullable=True
     )

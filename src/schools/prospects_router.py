@@ -33,6 +33,7 @@ from src.schools.prospect_schemas import (
     ProspectForm,
     RecentProspect,
 )
+from src.schools.school_leads import FIT_CHECK_SOURCE
 from src.schools.slug_utils import RESERVED_SLUGS, unique_slug_db
 from src.schools.src_session import issue_token
 from src.storage.s3_client import S3ClientDep
@@ -41,7 +42,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/schools/prospects", tags=["school-prospects"])
 
-PROSPECT_SOURCE = "landing_fit_check"
+PROSPECT_SOURCE = FIT_CHECK_SOURCE
 CONTACT_SOURCE = "school_fit_check"
 PREVIEW_DAYS = 30
 _CHECK_LIMIT, _SUBMIT_LIMIT, _WINDOW = 20, 3, 600.0

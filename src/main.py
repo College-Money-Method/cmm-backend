@@ -49,6 +49,7 @@ from src.search.router import router as search_router
 from src.cycles.router import router as cohorts_router
 from src.db import get_supabase
 from src.schools.prospects_router import router as school_prospects_router
+from src.schools.school_leads_router import router as school_leads_router
 from src.sales.demo_sign_router import router as sales_demo_sign_router
 from src.schools.router import router as schools_router
 from src.schools.hub_src_session_router import router as hub_src_session_router
@@ -81,6 +82,7 @@ from src.communications.router import router as communications_router
 from src.surveys.router import router as surveys_router
 from src.surveys.config_router import router as survey_configs_router
 from src.surveys.review_router import router as survey_review_router
+from src.schools.new_school_digest_job import register_new_school_digest_job
 from src.surveys.digest_job import register_survey_digest_job
 from src.workshops.host_digest_job import register_host_digest_job
 from src.zoom.webhook_router import router as zoom_webhook_router
@@ -114,6 +116,7 @@ async def lifespan(app: FastAPI):
     scheduler = init_scheduler(app)
     register_video_pipeline_jobs(scheduler)
     register_survey_digest_job(scheduler)
+    register_new_school_digest_job(scheduler)
     register_host_digest_job(scheduler)
     register_assistant_sync_job(scheduler)
     yield
@@ -139,6 +142,7 @@ app.add_middleware(
 app.include_router(auth_router)
 # Literal /schools/prospects paths must be registered before /schools/{school_id}
 app.include_router(school_prospects_router)
+app.include_router(school_leads_router)
 # Before the schools router, so "/schools/me/..." never reads "me" as a school id.
 app.include_router(hub_src_session_router)
 app.include_router(schools_router)

@@ -14,6 +14,11 @@ class GuestContactCreate(BaseModel):
     role: str | None = Field(default=None, max_length=120)
     school_name: str | None = Field(default=None, max_length=200)
     message: str = Field(min_length=1, max_length=5000)
+    # Two-letter state of the school. With a school name it lets a validated
+    # enquiry create or find the school (see src/schools/school_leads.py). Kept
+    # off the stored row — the school carries it. Optional so a page cached from
+    # before the field existed still submits.
+    state: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$", exclude=True)
 
     # Honeypot. The form renders this hidden and empty; a human never sees it,
     # so anything here means a script filled the page in. Named to look like an

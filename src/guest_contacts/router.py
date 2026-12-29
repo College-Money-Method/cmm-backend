@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from sqlalchemy import and_, case, func
+from sqlalchemy.exc import IntegrityError
 
 from src.auth.deps import AdminDep
 from src.auth.rate_limit import allow, client_ip
@@ -17,6 +18,7 @@ from src.guest_contacts.schemas import (
 )
 from src.guest_contacts.parent_detection import detect_parent
 from src.guest_contacts.spam_detection import ADMIN_MARKED, ADMIN_RESTORED, detect_spam
+from src.schools.school_leads import school_for_contact
 
 router = APIRouter(prefix="/api/v1/guest-contacts", tags=["guest-contacts"])
 
@@ -41,6 +43,9 @@ def submit_guest_contact(body: GuestContactCreate, request: Request, db: DbDep):
     Anything that survives that is also sorted by audience — the form is meant
     for schools and counsellors, and a parent asking about their own child is
     filed under Parents rather than left to crowd the inbox.
+
+    A school enquiry that passes both checks and names a school and state is
+    linked to that school, creating it as a new lead when it is not known yet.
     """
     if not allow(
         f"guest-contact:{client_ip(request)}",
@@ -63,15 +68,31 @@ def submit_guest_contact(body: GuestContactCreate, request: Request, db: DbDep):
 
     parent_reason = detect_parent(role=body.role, message=body.message)
 
-    gc = GuestContact(
+    fields = dict(
         **body.model_dump(exclude_none=True),
         is_spam=spam_reason is not None,
         spam_reason=spam_reason,
         is_parent=parent_reason is not None,
         parent_reason=parent_reason,
     )
-    db.add(gc)
-    db.commit()
+    school_name = (body.school_name or "").strip()
+    wants_school = not spam_reason and not parent_reason and bool(school_name and body.state)
+
+    # A concurrent enquiry for the same new school can win the unique slug; the
+    # second try then matches the winner's row. The message itself is never lost:
+    # the third try stores it without a school.
+    for attempt in (1, 2, 3):
+        gc = GuestContact(**fields)
+        try:
+            if wants_school and attempt < 3:
+                gc.school_id = school_for_contact(db, school_name=school_name, state=body.state.upper()).id
+            db.add(gc)
+            db.commit()
+            break
+        except IntegrityError:
+            db.rollback()
+            if attempt == 3:
+                raise
     db.refresh(gc)
     return GuestContactReceipt.model_validate(gc)
 

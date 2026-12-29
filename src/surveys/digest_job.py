@@ -19,14 +19,18 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from src.auth.models import UserRole
 from src.db.base import get_session_factory
+from src.emails.admin_recipients import (
+    HANDLED_STATUSES,
+    EmailResolver,
+    super_admin_emails,
+    supabase_email_resolver,
+)
 from src.emails.school_links import email_origin
 from src.emails.ses_client import send_email
 from src.schools.models import School
@@ -40,11 +44,6 @@ logger = logging.getLogger(__name__)
 _SOURCE = "survey_digest"
 _LOCK = "survey-digest"
 _JOB_ID = "survey_digest_weekday_morning"
-# A send that reached SES, or was intentionally withheld (sandbox/suppressed),
-# counts as handled. Only "failed" means the admin did not get it.
-_HANDLED_STATUSES = {"sent", "sandboxed", "suppressed", "dry_run"}
-
-EmailResolver = Callable[[list[uuid.UUID]], list[str]]
 
 
 def register_survey_digest_job(scheduler) -> None:
@@ -63,29 +62,6 @@ def register_survey_digest_job(scheduler) -> None:
         coalesce=True,
     )
     logger.info("Survey digest job registered — weekdays 08:00 America/Los_Angeles")
-
-
-def _supabase_email_resolver(user_ids: list[uuid.UUID]) -> list[str]:
-    """Look up each admin's login email. Admins are few, so one call each is fine."""
-    from src.db.client import get_supabase  # lazy: no Supabase client at import time
-
-    supabase = get_supabase()
-    emails: list[str] = []
-    for user_id in user_ids:
-        try:
-            resp = supabase.auth.admin.get_user_by_id(str(user_id))
-            email = resp.user.email if resp and resp.user else None
-        except Exception:
-            logger.exception("Survey digest: could not resolve email for admin %s", user_id)
-            continue
-        if email:
-            emails.append(email)
-    return emails
-
-
-def _admin_emails(db: Session, resolve: EmailResolver) -> list[str]:
-    user_ids = list(db.scalars(select(UserRole.user_id).where(UserRole.role == "super_admin").distinct()))
-    return sorted(set(resolve(user_ids))) if user_ids else []
 
 
 def _claim(db: Session, now: datetime) -> list[SurveyResponse]:
@@ -173,7 +149,7 @@ def _send_digest(db: Session, resolve: EmailResolver, now: datetime) -> int:
 
 
 def _deliver(db: Session, rows: list[SurveyResponse], resolve: EmailResolver, now: datetime) -> int:
-    recipients = _admin_emails(db, resolve)
+    recipients = super_admin_emails(db, resolve)
     if not recipients:
         logger.error("Survey digest: no super_admin email could be resolved — releasing %d rows", len(rows))
         _release(db, rows)
@@ -187,7 +163,7 @@ def _deliver(db: Session, rows: list[SurveyResponse], resolve: EmailResolver, no
         # "failed" and re-raises, so one bad address never blocks the rest.
         try:
             log = send_email(db, to=to, subject=subject, html=html, text=text, source=_SOURCE)
-            if log.status in _HANDLED_STATUSES:
+            if log.status in HANDLED_STATUSES:
                 delivered += 1
         except Exception:
             logger.exception("Survey digest: send to %s failed", to)
@@ -213,7 +189,7 @@ def run_survey_digest(
     takes the leader lock — prod runs two uvicorn workers, each with its own
     scheduler, and both fire at 08:00.
     """
-    resolve = resolve_emails or _supabase_email_resolver
+    resolve = resolve_emails or supabase_email_resolver
     now = now or datetime.now(timezone.utc)
     if db is not None:
         return _send_digest(db, resolve, now)
