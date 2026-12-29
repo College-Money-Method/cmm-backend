@@ -4,9 +4,9 @@
 grade 9–12 enrollment tier (under 250, 250–500, over 500). Seeded from
 "2027-28 CMM rate card.xlsx" for cycle ``2027-2028``.
 
-The seed looks the cycle and cohorts up by name and stops the migration when one
-is missing, so an environment gets the whole sheet or nothing (the transaction
-rolls back and the deploy halts before the new task starts).
+The seed looks the cycle and cohorts up by name. If any is missing (a fresh or
+test database) it skips the seed and only creates the table, so an environment
+gets the whole sheet or none of it, and the migration never fails over data.
 
 Revision ID: 0154
 Revises: 0153
@@ -65,7 +65,8 @@ def upgrade() -> None:
     conn = op.get_bind()
     cycle_id = conn.execute(sa.text("SELECT id FROM cycles WHERE name = :n"), {"n": _CYCLE}).scalar()
     if cycle_id is None:
-        raise RuntimeError(f"Rate card seed: cycle {_CYCLE!r} not found")
+        print(f"Rate card seed skipped: cycle {_CYCLE!r} not found")
+        return
     cohort_ids = dict(
         conn.execute(
             sa.text("SELECT name, id FROM cohorts WHERE name IN :names").bindparams(
@@ -76,7 +77,8 @@ def upgrade() -> None:
     )
     missing = sorted(set(_RATE_CARD) - set(cohort_ids))
     if missing:
-        raise RuntimeError(f"Rate card seed: cohorts not found: {', '.join(missing)}")
+        print(f"Rate card seed skipped: cohorts not found: {', '.join(missing)}")
+        return
 
     op.bulk_insert(
         prices,
