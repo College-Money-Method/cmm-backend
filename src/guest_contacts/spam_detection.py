@@ -32,7 +32,7 @@ ADMIN_DECISIONS = (ADMIN_MARKED, ADMIN_RESTORED)
 
 # A bare domain counts: the pitches often write "collegemoneymethod.com" with no
 # scheme to slip past naive link filters.
-_URL_RE = re.compile(r"(https?://|www\.|\b[a-z0-9-]+\.(?:com|net|org|io|co|biz|ru|xyz)\b)", re.I)
+_URL_RE = re.compile(r"(https?://|www\.|\b[a-z0-9-]+\.(?:com|net|org|io|co|biz|ru|xyz)\b)", re.IGNORECASE)
 
 # Vocabulary of unsolicited B2B outreach. Absent from a parent asking about
 # financial aid, dense in every pitch the inbox has received.

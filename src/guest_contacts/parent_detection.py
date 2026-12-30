@@ -23,7 +23,11 @@ import re
 # The same two sentinels the spam guard uses. A human decision reads the same
 # whichever tab it was made in, and both classifications need it for the same
 # reason: a backfill must never overturn a call an admin already made.
-from src.guest_contacts.spam_detection import ADMIN_DECISIONS, ADMIN_MARKED, ADMIN_RESTORED
+from src.guest_contacts.spam_detection import (
+    ADMIN_DECISIONS,
+    ADMIN_MARKED,
+    ADMIN_RESTORED,
+)
 
 __all__ = ["ADMIN_DECISIONS", "ADMIN_MARKED", "ADMIN_RESTORED", "detect_parent"]
 
@@ -64,7 +68,7 @@ _CHILD = (
 # purpose: "my student's son" and "our school's children" are someone else's
 # child described by a professional, and reading the chain as far as a second
 # possessive is what would misfile the counsellors this form exists for.
-_OWN_CHILD_RE = re.compile(rf"\b(?:my|our)\s+(?:[\w-]+\s+){{0,2}}?{_CHILD}\b", re.I)
+_OWN_CHILD_RE = re.compile(rf"\b(?:my|our)\s+(?:[\w-]+\s+){{0,2}}?{_CHILD}\b", re.IGNORECASE)
 
 # The other way families introduce themselves: by saying so. "I'm a single mom",
 # "I am the father of a rising senior", "as a parent".
@@ -73,7 +77,7 @@ _SELF_DESCRIBED_RE = re.compile(
     r"(?:mom|mother|dad|father|parent|grandparent|guardian)\b"
     r"|\bas a parent\b"
     r"|\b(?:the|a)\s+(?:father|mother|parent)s?\s+of\s+(?:a|an|two|three|our|my)\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 # Weaker, and deliberately kept apart so a misfire is traceable to it: writing as
@@ -86,7 +90,7 @@ _FAMILY_VOICE_RE = re.compile(
     r"\bour family\b(?!\s+of\s+(?!\d|two|three|four|five|six)\w)"
     r"|\b(?:we are|we're|i am|i'm|i’m)\s+(?:an?\s+)?(?:individual\s+)?family\b"
     r"|\bmy (?:husband|wife)\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 
